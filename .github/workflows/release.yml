@@ -31,8 +31,14 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           blood build blood_counter.main -o blood-counter.exe
           if ($LASTEXITCODE) { exit 1 }
-          (Get-FileHash blood-counter.exe).Hash | Set-Content blood-counter.exe.sha256
-          & "$env:ProgramFiles\LLVM\bin\llvm-readobj.exe" --file-headers --coff-imports blood-counter.exe | Select-String 'Subsystem|Name: .*dll'
+      - name: Package
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT\vcruntime140.dll" | Select-Object -Last 1
+          if (!$crt) { throw 'vcruntime140.dll not found' }
+          Copy-Item $crt.FullName .
+          Compress-Archive blood-counter.exe, vcruntime140.dll blood-counter-windows-x64.zip
+          (Get-FileHash blood-counter-windows-x64.zip).Hash | Set-Content blood-counter-windows-x64.zip.sha256
       - name: Launch
         run: |
           $p = Start-Process .\blood-counter.exe -PassThru
@@ -52,7 +58,7 @@ jobs:
           name: windows
           path: |
             screen.png
-            blood-counter.exe
+            blood-counter-windows-x64.zip
       - name: Release
         run: |
-          gh release create $env:GITHUB_REF_NAME blood-counter.exe blood-counter.exe.sha256 install.ps1 --title "Blood Counter $env:GITHUB_REF_NAME" --notes "Windows x86-64. In PowerShell: ``irm https://github.com/smrdotgg/blood-counter/releases/latest/download/install.ps1 | iex``"
+          gh release create $env:GITHUB_REF_NAME blood-counter-windows-x64.zip blood-counter-windows-x64.zip.sha256 install.ps1 --title "Blood Counter $env:GITHUB_REF_NAME" --notes "Windows x86-64. In PowerShell: ``irm https://github.com/smrdotgg/blood-counter/releases/latest/download/install.ps1 | iex``"

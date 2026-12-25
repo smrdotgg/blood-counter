@@ -9,8 +9,8 @@ fn draw(s: State, mut v: ui.View<Msg>) {
     v.col("root", ui.Box { h: .Fill, gap: 16.0, align: .Center, justify: .Center, style: root }) { mut v =>
         v.text("count", "${s.count}", v.style(ui.Style { font: ui.Font.sized(48.0, ui.FACE_SEMIBOLD) }))
         v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
-            v.button("subtract", "-1", .Subtract)
-            v.button("add", "+1", .Add)
+            ui.kit.button(mut v, "subtract", "-1", ui.kit.ButtonStyle { kind: .Primary, size: .Lg }, .Dark, .Subtract)
+            ui.kit.button(mut v, "add", "+1", ui.kit.ButtonStyle { kind: .Primary, size: .Lg }, .Dark, .Add)
         }
     }
 }
