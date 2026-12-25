@@ -1,0 +1,57 @@
+name: release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+env:
+  BLOOD_VERSION: 0.0.23
+  BLOOD_CPU: x86-64
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  windows:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Get Blood
+        run: |
+          $zip = "blood-$env:BLOOD_VERSION-windows-x86_64.zip"
+          gh release download "v$env:BLOOD_VERSION" -R anomalyco/blood -p $zip -p SHA256SUMS.txt -D $env:RUNNER_TEMP
+          $want = ((Select-String -Path "$env:RUNNER_TEMP\SHA256SUMS.txt" -SimpleMatch $zip).Line -split '\s+')[0]
+          if ((Get-FileHash "$env:RUNNER_TEMP\$zip").Hash -ne $want) { throw 'Blood checksum mismatch' }
+          Expand-Archive "$env:RUNNER_TEMP\$zip" "$env:RUNNER_TEMP\blood"
+          $blood = Get-ChildItem "$env:RUNNER_TEMP\blood" -Recurse -Filter blood.exe | Select-Object -First 1
+          $blood.DirectoryName >> $env:GITHUB_PATH
+          "$env:ProgramFiles\LLVM\bin" >> $env:GITHUB_PATH
+      - name: Build
+        run: |
+          blood --version
+          blood pkg fetch
+          if ($LASTEXITCODE) { exit 1 }
+          blood build blood_counter.main -o blood-counter.exe
+          if ($LASTEXITCODE) { exit 1 }
+          (Get-FileHash blood-counter.exe).Hash | Set-Content blood-counter.exe.sha256
+          & "$env:ProgramFiles\LLVM\bin\llvm-readobj.exe" --file-headers --coff-imports blood-counter.exe | Select-String 'Subsystem|Name: .*dll'
+      - name: Launch
+        run: |
+          $p = Start-Process .\blood-counter.exe -PassThru
+          Start-Sleep 8
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen(0, 0, 0, 0, $bmp.Size)
+          $bmp.Save("$pwd\screen.png")
+          $p.Refresh()
+          if ($p.HasExited) { throw "exited with $($p.ExitCode)" }
+          "window: '$($p.MainWindowTitle)'"
+          Stop-Process $p
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows
+          path: |
+            screen.png
+            blood-counter.exe
+      - name: Release
+        run: gh release create $env:GITHUB_REF_NAME blood-counter.exe blood-counter.exe.sha256 install.ps1 --title "Blood Counter $env:GITHUB_REF_NAME" --notes "Windows x86-64. In PowerShell: ``irm https://github.com/smrdotgg/blood-counter/releases/latest/download/install.ps1 | iex``"

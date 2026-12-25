@@ -1,0 +1,28 @@
+namespace blood_counter
+
+@derive(Copy, Eq) enum Msg { Add, Subtract }
+@derive(Copy) struct State { count: i64 = 0 }
+
+fn draw(s: State, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let root = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    v.col("root", ui.Box { h: .Fill, gap: 16.0, align: .Center, justify: .Center, style: root }) { mut v =>
+        v.text("count", "${s.count}", v.style(ui.Style { font: ui.Font.sized(48.0, ui.FACE_SEMIBOLD) }))
+        v.row("buttons", ui.Box { w: .Hug, gap: 8.0 }) { mut v =>
+            v.button("subtract", "-1", .Subtract)
+            v.button("add", "+1", .Add)
+        }
+    }
+}
+
+fn on(mut s: State, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match msg {
+        .Add => s.count += 1
+        .Subtract => s.count -= 1
+    }
+    move cmds
+}
+
+pub fn main() -> u8 {
+    provide { ui.WindowHost } { ui.run("Blood Counter", 320.0, 200.0, State {}, draw, on) }
+}
