@@ -54,4 +54,5 @@ jobs:
             screen.png
             blood-counter.exe
       - name: Release
-        run: gh release create $env:GITHUB_REF_NAME blood-counter.exe blood-counter.exe.sha256 install.ps1 --title "Blood Counter $env:GITHUB_REF_NAME" --notes "Windows x86-64. In PowerShell: ``irm https://github.com/smrdotgg/blood-counter/releases/latest/download/install.ps1 | iex``"
+        run: |
+          gh release create $env:GITHUB_REF_NAME blood-counter.exe blood-counter.exe.sha256 install.ps1 --title "Blood Counter $env:GITHUB_REF_NAME" --notes "Windows x86-64. In PowerShell: ``irm https://github.com/smrdotgg/blood-counter/releases/latest/download/install.ps1 | iex``"
